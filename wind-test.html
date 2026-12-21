@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kite Advisor · wind test</title>
+<style>
+  :root { --bg:#F2F6F8; --card:#fff; --text:#0F2530; --muted:#5B6B7A; --border:#DCE5EA; --p:#0A84C6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0B1418; --card:#15232A; --text:#EAF2F5; --muted:#8CA3AE; --border:#24363F; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text);
+         padding:16px; padding-top:max(16px, env(safe-area-inset-top)); max-width:520px; margin:auto; }
+  h1 { font-size:28px; margin:8px 0 4px; }
+  h2 { font-size:17px; margin:0 0 8px; }
+  p { line-height:1.45; margin:6px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin:12px 0; }
+  button { width:100%; font-size:17px; font-weight:600; padding:14px; border-radius:10px; border:1.5px solid var(--p);
+           background:var(--p); color:#fff; margin:5px 0; -webkit-tap-highlight-color:transparent; }
+  button.secondary { background:transparent; color:var(--p); }
+  button:active { opacity:.7; }
+  .big { font-size:46px; font-weight:800; margin:4px 0; }
+  .track { height:14px; background:var(--border); border-radius:7px; overflow:hidden; margin:10px 0 4px; }
+  #meter { height:14px; width:0; background:var(--p); transition:width .1s; }
+  .row { display:flex; gap:8px; align-items:center; }
+  input { flex:1; font-size:17px; padding:11px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); }
+  .err { color:#D13B3B; font-weight:600; }
+  .warn { color:#D98E04; }
+  canvas { display:block; margin:8px auto; }
+  textarea { width:100%; height:140px; font-size:12px; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; }
+  .link { color:var(--p); background:none; border:none; width:auto; padding:0; font-size:15px; font-weight:600; }
+</style>
+</head>
+<body>
+  <div class="top"><h1>🪁 Wind test</h1><button id="unit" class="link"></button></div>
+  <p class="muted">Test of Kite Advisor's wind meter. Audio is analysed on your phone and never recorded or sent.</p>
+  <p id="error" class="err" hidden></p>
+
+  <div class="card" data-step="intro">
+    <h2>1 · Wind speed (15 s)</h2>
+    <p>Stand in open air, away from walls and cars. Hold the phone at arm's length, at head height, with the <b>bottom edge (microphone) pointing into the wind</b>. Keep still.</p>
+    <p class="muted">Safari will ask for the microphone: tap Allow.</p>
+    <button id="start">Start measuring</button>
+  </div>
+
+  <div class="card" data-step="speed sweep">
+    <div class="row" style="justify-content:space-between"><h2 id="phase" style="margin:0">Listening…</h2><span class="muted" id="db"></span></div>
+    <div class="track"><div id="meter"></div></div>
+    <p data-step="speed" class="big"><span id="countdown">15</span> s</p>
+    <p data-step="speed" class="muted">Microphone into the wind, stay still.</p>
+  </div>
+
+  <div class="card" data-step="speedDone done">
+    <h2>Wind speed</h2>
+    <div class="big" id="speed">–</div>
+    <p class="muted" id="gust"></p>
+    <p class="warn" id="saturated" hidden></p>
+    <p class="muted" id="calstate"></p>
+    <button id="again" class="secondary" data-step="speedDone">Measure again</button>
+  </div>
+
+  <div class="card" data-step="speedDone done">
+    <h2>Calibrate</h2>
+    <p class="muted">Enter the real wind (anemometer, beach weather station or a kite school's reading) for the measurement above. Once is enough for this phone.</p>
+    <div class="row"><input id="calinput" inputmode="decimal" placeholder="e.g. 15"><span id="calunit" class="muted">kn</span></div>
+    <button id="calbtn">Calibrate</button>
+    <button id="fcbtn" class="secondary">Compare with the forecast</button>
+    <p id="fc" class="muted" hidden></p>
+    <button id="calfc" class="secondary" hidden>Calibrate with the forecast (rough)</button>
+    <p id="calmsg" style="color:#1E9E5A" hidden></p>
+    <button id="resetcal" class="link">Reset calibration</button>
+  </div>
+
+  <div class="card" data-step="speedDone">
+    <h2>2 · Wind direction</h2>
+    <p>Hold the phone <b>flat, screen up, at arm's length in front of you</b>. Turn slowly on the spot through a full circle (about 20 s).</p>
+    <p class="muted">Safari will ask for motion and orientation: tap Allow.</p>
+    <button id="sweep">Start turning</button>
+  </div>
+
+  <div class="card" data-step="sweep done">
+    <h2 data-step="sweep">Turn slowly… <span id="coverage">0%</span></h2>
+    <h2 data-step="done">Wind direction</h2>
+    <div class="big" id="dir" data-step="done" style="font-size:30px"></div>
+    <p class="muted" id="dirconf" data-step="done"></p>
+    <p class="muted" data-step="sweep">Heading: <span id="heading">waiting for compass…</span></p>
+    <canvas id="polar" width="240" height="240"></canvas>
+    <p class="muted" style="text-align:center">Dots further out = louder wind noise. Red line = wind comes from.</p>
+    <button id="done" class="secondary" data-step="sweep">Done</button>
+    <button id="sweepAgain" class="secondary" data-step="done">Turn again</button>
+    <button id="again2" class="secondary" data-step="done">Measure speed again</button>
+  </div>
+
+  <div class="card" data-step="speedDone done">
+    <h2>Send me your results</h2>
+    <p class="muted">Copies the raw readings so Claude can tune the app for your phone.</p>
+    <button id="copy" class="secondary">Copy results</button>
+    <textarea id="reportbox" hidden></textarea>
+  </div>
+
+  <p class="muted" style="text-align:center;font-size:12px">Estimates only. Always check conditions yourself.</p>
+<script>(()=>{var ie=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];function L(e){let t=Math.round((e%360+360)%360/22.5)%16;return ie[t]}var B={slopeDbPerDecade:45,offsetDb:-25-45*Math.log10(15),noiseFloorDb:-60,calibrated:!1},q=-3;function z(e,t,n={y:0},r=400){if(e.length===0)return-120;let i=1/t,c=1/(2*Math.PI*r),a=i/(c+i),d=n.y,f=0;for(let w=0;w<e.length;w++)d+=a*(e[w]-d),f+=d*d;n.y=d;let k=Math.sqrt(f/e.length);return k>0?20*Math.log10(k):-120}function T(e,t){if(e.length===0)return-120;let n=[...e].sort((r,i)=>r-i);return n[Math.min(n.length-1,Math.max(0,Math.round(t*(n.length-1))))]}function H(e,t){let n=Math.pow(10,(e-t.offsetDb)/t.slopeDbPerDecade);return e<t.noiseFloorDb+6||n<5?{kind:"calm",knots:Math.min(n,5)}:e>=q?{kind:"saturated",knots:n}:{kind:"ok",knots:n}}function I(e,t){return{mean:H(T(e,.5),t),gust:H(T(e,.9),t)}}function j(e,t,n){if(!(n>0))throw new RangeError("Reference wind must be above 0");if(t<e.noiseFloorDb+6)throw new RangeError("Too little wind noise to calibrate. Measure again in at least 8\u201310 knots.");if(t>=q)throw new RangeError("The microphone was overloaded. Shelter it slightly and measure again.");return{...e,offsetDb:t-e.slopeDbPerDecade*Math.log10(n),calibrated:!0}}var g=24;function G(e){let t=new Array(g).fill(0),n=new Array(g).fill(0);for(let s of e){if(!Number.isFinite(s.headingDeg)||s.headingDeg<0)continue;let m=Math.floor((s.headingDeg%360+360)%360/(360/g))%g;t[m]+=Math.pow(10,s.db/10),n[m]+=1}let i=n.filter(s=>s>0).length/g;if(i<.75)return null;let c=t.map((s,m)=>n[m]?s/n[m]:NaN),a=c.map((s,m)=>{let K=0,$=0;for(let v=-2;v<=2;v++){let O=c[(m+v+g)%g];if(!Number.isNaN(O)){let U=3-Math.abs(v);K+=O*U,$+=U}}return $?K/$:NaN}),d=-1,f=1/0,k=-1/0;if(a.forEach((s,m)=>{Number.isNaN(s)||(s>k&&(k=s,d=m),s<f&&(f=s))}),d<0)return null;let w=0,_=0;for(let s=-2;s<=2;s++){let m=(d+s+g)%g,K=a[m];if(Number.isNaN(K))continue;let $=(m+.5)*(360/g)*Math.PI/180,v=K-f;w+=Math.cos($)*v,_+=Math.sin($)*v}let oe=(Math.atan2(_,w)*180/Math.PI+360)%360,A=10*Math.log10(k/f),re=A>=6&&i>.9?"high":A>=3?"medium":"low";return{fromDeg:Math.round(oe),contrastDb:Math.round(A*10)/10,coverage:i,confidence:re}}var o=e=>document.getElementById(e),V="kitewind.cal",J="kitewind.unit",y=(()=>{try{return{...B,...JSON.parse(localStorage.getItem(V)??"{}")}}catch{return B}})(),M=localStorage.getItem(J)??"kn",C=e=>M==="kn"?`${Math.round(e)} kn`:`${Math.round(e*1.852)} km/h`,se=e=>M==="kn"?e:e/1.852;function N(e){return e.kind==="calm"?`< ${C(5)}`:e.kind==="saturated"?`\u2265 ${C(e.knots)}`:C(e.knots)}var x=null,R=-120,E=null;async function X(){if(x)return await x.resume(),!0;try{let e=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:!1,noiseSuppression:!1,autoGainControl:!1,channelCount:1}});x=new AudioContext;let t=x.createMediaStreamSource(e),n=x.createScriptProcessor(4096,1,1),r={y:0},i=x.sampleRate,c={sum:0,n:0,t:0};n.onaudioprocess=d=>{let f=d.inputBuffer.getChannelData(0),k=z(f,i,r);c.sum+=Math.pow(10,k/10),c.n++;let w=performance.now();w-c.t>=100&&(R=10*Math.log10(c.sum/c.n),c.sum=0,c.n=0,c.t=w,E?.(R),ae())},t.connect(n);let a=x.createGain();return a.gain.value=0,n.connect(a).connect(x.destination),!0}catch(e){return u("error",`Microphone not available: ${e.message}. Allow the microphone for this site in Safari (aA menu > Website Settings).`),!1}}function ae(){let e=Math.max(0,Math.min(100,(R+80)*1.25)),t=o("meter");t.style.width=`${e}%`,t.style.background=R>-3?"#D13B3B":"#0A84C6",o("db").textContent=`${R.toFixed(1)} dBFS`}var S=null;async function ce(){let e=DeviceOrientationEvent;if(typeof e.requestPermission=="function"&&await e.requestPermission().catch(()=>"denied")!=="granted")return u("error","Compass access was refused. Reload the page and tap Allow."),!1;let t=r=>{let i=r.webkitCompassHeading;typeof i=="number"&&!Number.isNaN(i)&&(S=i)},n=r=>{r.absolute&&r.alpha!==null&&(S=(360-r.alpha)%360)};return window.addEventListener("deviceorientation",t),window.addEventListener("deviceorientationabsolute",n),!0}var D=[],b=[],h=null,l=null,p=null,Q;function u(e,t){let n=o(e);n.textContent=t,n.hidden=!t}function P(e){document.querySelectorAll("[data-step]").forEach(t=>{t.hidden=!t.dataset.step.split(" ").includes(e)})}async function W(){if(u("error",""),!await X())return;D=[],E=t=>D.push(t),P("speed");let e=Date.now();Q=window.setInterval(()=>{let t=15-(Date.now()-e)/1e3;o("countdown").textContent=String(Math.max(0,Math.ceil(t))),t<=0&&(clearInterval(Q),E=null,ue())},200)}function ue(){h={...I(D,y),db:T(D,.5),gustDb:T(D,.9)},F(),P("speedDone")}function F(){if(!h)return;let e=I(D,y);h={...h,...e},o("speed").textContent=N(e.mean),o("gust").textContent=`gusts ${N(e.gust)}`,u("saturated",e.mean.kind==="saturated"?"Microphone overloaded: strong wind. Cup your hand loosely around the bottom of the phone and try again.":""),o("calstate").textContent=y.calibrated?"Calibrated \u2713":"Not calibrated: this first reading is a rough guess."}async function Y(){u("error",""),!(!await ce()||!await X())&&(b=[],E=e=>{if(S===null)return;b.push({headingDeg:S,db:e});let n=new Set(b.map(r=>Math.floor(r.headingDeg/15))).size/24;o("coverage").textContent=`${Math.round(n*100)}%`,o("heading").textContent=`${Math.round(S)}\xB0 ${L(S)}`,ee(),n>=.96&&Z()},P("sweep"),setTimeout(()=>{S===null&&u("error","No compass data. This phone or browser may not provide a compass heading.")},3e3))}function Z(){E=null,l=G(b),ee(),l?(o("dir").textContent=`from ${L(l.fromDeg)} (${l.fromDeg}\xB0)`,o("dirconf").textContent=`Confidence ${l.confidence} \xB7 contrast ${l.contrastDb} dB \xB7 ${Math.round(l.coverage*100)}% of circle`):(o("dir").textContent="Not enough of the circle",o("dirconf").textContent="Turn slowly all the way round, then tap Done."),P("done")}function ee(){let e=o("polar"),t=e.getContext("2d"),n=e.width,r=n/2-14;if(t.clearRect(0,0,n,n),t.strokeStyle="#9fb3bd",t.lineWidth=1,t.beginPath(),t.arc(n/2,n/2,r,0,Math.PI*2),t.stroke(),t.fillStyle="#5B6B7A",t.font="12px -apple-system, sans-serif",t.textAlign="center",t.fillText("N",n/2,11),t.fillText("S",n/2,n-2),t.fillText("E",n-6,n/2+4),t.fillText("W",6,n/2+4),!b.length)return;let i=Math.min(...b.map(a=>a.db)),c=Math.max(...b.map(a=>a.db));for(let a of b){let d=r*(.15+.85*((a.db-i)/Math.max(1,c-i))),f=(a.headingDeg-90)*Math.PI/180;t.fillStyle="#0A84C6",t.beginPath(),t.arc(n/2+d*Math.cos(f),n/2+d*Math.sin(f),2.5,0,Math.PI*2),t.fill()}if(l){let a=(l.fromDeg-90)*Math.PI/180;t.strokeStyle="#D13B3B",t.lineWidth=3,t.beginPath(),t.moveTo(n/2,n/2),t.lineTo(n/2+r*Math.cos(a),n/2+r*Math.sin(a)),t.stroke()}}function te(e){y=e,localStorage.setItem(V,JSON.stringify(y)),F()}function ne(e){if(!(!h||!(e>0)))try{te(j(y,h.db,e)),u("calmsg",`Calibrated to ${C(e)}. Next readings will use it.`),u("error","")}catch(t){u("calmsg",""),u("error",t.message)}}async function de(){u("fc","Getting your location\u2026"),navigator.geolocation.getCurrentPosition(async e=>{try{let{latitude:t,longitude:n}=e.coords,r=`https://api.open-meteo.com/v1/forecast?latitude=${t.toFixed(3)}&longitude=${n.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn`,i=await(await fetch(r)).json();p={speed:i.current.wind_speed_10m,gust:i.current.wind_gusts_10m,dir:i.current.wind_direction_10m},u("fc",`Forecast here now: ${C(p.speed)}, gusts ${C(p.gust)}, from ${L(p.dir)} (${p.dir}\xB0). Weather data by Open-Meteo.com`),o("calfc").hidden=!1}catch{u("fc","Could not load the forecast.")}},()=>u("fc","Location refused, so no forecast to compare."),{enableHighAccuracy:!1,timeout:15e3})}function le(){return[`Kite wind test ${new Date().toISOString()}`,`UA: ${navigator.userAgent}`,`Cal: offset ${y.offsetDb.toFixed(1)} slope ${y.slopeDbPerDecade.toFixed(1)} calibrated ${y.calibrated}`,h?`Speed: median ${h.db.toFixed(1)} dB, p90 ${h.gustDb.toFixed(1)} dB -> ${N(h.mean)} gust ${N(h.gust)}`:"Speed: -",l?`Dir: from ${l.fromDeg} conf ${l.confidence} contrast ${l.contrastDb} cov ${l.coverage.toFixed(2)} n=${b.length}`:`Dir: - n=${b.length}`,p?`Forecast: ${p.speed} kn g${p.gust} from ${p.dir}`:"Forecast: -",`Levels: ${D.map(e=>e.toFixed(0)).join(",")}`].join(`
+`)}o("unit").textContent=M==="kn"?"Show km/h":"Show knots";o("unit").onclick=()=>{M=M==="kn"?"kmh":"kn",localStorage.setItem(J,M),o("unit").textContent=M==="kn"?"Show km/h":"Show knots",o("calunit").textContent=M==="kn"?"kn":"km/h",F()};o("calunit").textContent=M==="kn"?"kn":"km/h";o("start").onclick=W;o("again").onclick=W;o("again2").onclick=W;o("sweep").onclick=Y;o("sweepAgain").onclick=Y;o("done").onclick=Z;o("calbtn").onclick=()=>ne(se(parseFloat(o("calinput").value.replace(",","."))));o("calfc").onclick=()=>p&&ne(p.speed);o("fcbtn").onclick=de;o("resetcal").onclick=()=>{te(B),u("calmsg","Calibration reset.")};o("copy").onclick=async()=>{let e=le();try{await navigator.clipboard.writeText(e),o("copy").textContent="Copied \u2713 Paste it to Claude"}catch{o("reportbox").value=e,o("reportbox").hidden=!1}};P("intro");})();
+</script>
+</body>
+</html>

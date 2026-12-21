@@ -1,7 +1,6 @@
-# Kite Advisor wind test
+# Kite Advisor test pages
 
-Safari/Chrome test page for the Kite Advisor wind meter (microphone wind speed, compass wind direction).
+- App prototype (Lagoon blue design): https://pierre1olivares-ai.github.io/Kite-wind-test/
+- Raw wind meter test: https://pierre1olivares-ai.github.io/Kite-wind-test/wind-test.html
 
-Open: https://pierre1olivares-ai.github.io/Kite-wind-test/
-
-Built from `web-test/` in the private kite-advisor repo. Do not edit index.html by hand.
+Built from `web-proto/` and `web-test/` in the private kite-advisor repo. Do not edit the HTML by hand.
